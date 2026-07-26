@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Diet Trajectory — Weight Prediction &amp; Carb Cycling Calculator</title>
+<meta name="description" content="Predict the date you'll hit your goal weight and get a personalized carb-cycling calendar based on your training days.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg-deep:#101b17;
+    --bg-panel:#16241f;
+    --bg-panel-2:#1c2e27;
+    --line:#2a3d35;
+    --ink:#eef1ec;
+    --muted:#8fa39a;
+    --amber:#e8a33d;
+    --amber-ink:#1a1206;
+    --coral:#d8664f;
+    --teal:#4fa88a;
+    --protein:#7a9cc6;
+    --radius:14px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(ellipse 900px 500px at 15% -10%, rgba(232,163,61,0.10), transparent 60%),
+      var(--bg-deep);
+    color:var(--ink);
+    font-family:'Inter', system-ui, sans-serif;
+    line-height:1.5;
+    min-height:100vh;
+  }
+  .wrap{max-width:920px;margin:0 auto;padding:48px 20px 80px;}
+  .eyebrow{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12.5px;
+    letter-spacing:0.12em;
+    text-transform:uppercase;
+    color:var(--teal);
+    margin-bottom:14px;
+    display:flex;align-items:center;gap:10px;
+  }
+  .eyebrow::before{content:"";width:22px;height:1px;background:var(--teal);display:inline-block;}
+  h1{
+    font-family:'Fraunces', serif;
+    font-weight:600;
+    font-size:clamp(30px, 5vw, 46px);
+    line-height:1.08;
+    margin:0 0 14px;
+    letter-spacing:-0.01em;
+  }
+  h1 em{font-style:italic;color:var(--amber);}
+  .sub{
+    color:var(--muted);
+    font-size:16px;
+    max-width:560px;
+    margin:0 0 34px;
+  }
+  .tip-btn{
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+    background:var(--bg-panel-2);
+    border:1px solid var(--line);
+    color:var(--ink);
+    text-decoration:none;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:13.5px;
+    padding:9px 16px;
+    border-radius:9px;
+    margin-bottom:40px;
+    transition:border-color .15s, transform .1s;
+  }
+  .tip-btn:hover{border-color:var(--amber);}
+  .tip-btn:active{transform:scale(0.98);}
+  .panel{
+    background:var(--bg-panel);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:28px;
+    margin-bottom:24px;
+  }
+  .panel h2{
+    font-family:'Fraunces', serif;
+    font-size:20px;
+    font-weight:600;
+    margin:0 0 4px;
+  }
+  .panel .hint{color:var(--muted);font-size:13.5px;margin:0 0 20px;}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+  @media (max-width:600px){.grid{grid-template-columns:1fr;}}
+  .field label{
+    display:block;
+    font-size:12.5px;
+    font-family:'IBM Plex Mono', monospace;
+    color:var(--muted);
+    text-transform:uppercase;
+    letter-spacing:0.05em;
+    margin-bottom:7px;
+  }
+  .field input[type=number], .field select{
+    width:100%;
+    background:var(--bg-deep);
+    border:1px solid var(--line);
+    color:var(--ink);
+    padding:11px 12px;
+    border-radius:9px;
+    font-size:15px;
+    font-family:'IBM Plex Mono', monospace;
+    outline:none;
+    transition:border-color .15s;
+  }
+  .field input[type=number]:focus, .field select:focus{border-color:var(--amber);}
+  .radio-row{display:flex;gap:8px;flex-wrap:wrap;}
+  .radio-chip{
+    flex:1;
+    text-align:center;
+    padding:10px 8px;
+    border:1px solid var(--line);
+    border-radius:9px;
+    cursor:pointer;
+    font-size:14px;
+    user-select:none;
+    transition:all .15s;
+  }
+  .radio-chip.active{background:var(--amber);color:var(--amber-ink);border-color:var(--amber);font-weight:600;}
+  .units-toggle{
+    display:inline-flex;
+    border:1px solid var(--line);
+    border-radius:9px;
+    overflow:hidden;
+    margin-bottom:20px;
+  }
+  .units-toggle button{
+    background:var(--bg-deep);
+    color:var(--muted);
+    border:none;
+    padding:8px 16px;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:13px;
+    cursor:pointer;
+  }
+  .units-toggle button.active{background:var(--amber);color:var(--amber-ink);font-weight:600;}
+  .days-row{display:flex;gap:8px;}
+  .day-chip{
+    flex:1;
+    text-align:center;
+    padding:12px 0;
+    border:1px solid var(--line);
+    border-radius:9px;
+    cursor:pointer;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:13px;
+    color:var(--muted);
+    transition:all .15s;
+  }
+  .day-chip.active{background:var(--coral);border-color:var(--coral);color:#2a0e07;font-weight:600;}
+  .calc-btn{
+    width:100%;
+    margin-top:8px;
+    background:var(--amber);
+    color:var(--amber-ink);
+    border:none;
+    padding:16px;
+    border-radius:9px;
+    font-size:16px;
+    font-weight:600;
+    font-family:'Inter', sans-serif;
+    cursor:pointer;
+    transition:transform .1s, filter .15s;
+  }
+  .calc-btn:hover{filter:brightness(1.08);}
+  .calc-btn:active{transform:scale(0.99);}
+  .results{display:none;}
+  .results.show{display:block;}
+  .stat-row{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:16px;margin-bottom:28px;}
+  @media (max-width:600px){.stat-row{grid-template-columns:1fr;}}
+  .stat-big{
+    background:var(--bg-panel-2);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:24px;
+  }
+  .stat-big .label{font-family:'IBM Plex Mono', monospace;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:10px;}
+  .stat-big .value{font-family:'Fraunces', serif;font-size:28px;font-weight:600;color:var(--amber);line-height:1.15;}
+  .stat-big .sub-value{font-family:'IBM Plex Mono', monospace;font-size:13px;color:var(--muted);margin-top:8px;}
+  .stat-small{
+    background:var(--bg-panel-2);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:24px;
+  }
+  .stat-small .label{font-family:'IBM Plex Mono', monospace;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:10px;}
+  .stat-small .value{font-family:'IBM Plex Mono', monospace;font-size:24px;font-weight:600;}
+  .warning{
+    background:rgba(216,102,79,0.12);
+    border:1px solid var(--coral);
+    color:#f3b6a6;
+    padding:14px 16px;
+    border-radius:9px;
+    font-size:13.5px;
+    margin-bottom:24px;
+  }
+  .chart-wrap{margin-bottom:8px;}
+  .chart-wrap svg{width:100%;height:auto;display:block;}
+  .ribbon-title{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px;
+    color:var(--muted);
+    text-transform:uppercase;
+    letter-spacing:0.06em;
+    margin:32px 0 14px;
+  }
+  .ribbon{
+    display:flex;
+    gap:6px;
+    overflow-x:auto;
+    padding-bottom:10px;
+  }
+  .ribbon::-webkit-scrollbar{height:6px;}
+  .ribbon::-webkit-scrollbar-thumb{background:var(--line);border-radius:3px;}
+  .day-cell{
+    flex:0 0 64px;
+    border-radius:9px;
+    padding:10px 6px;
+    text-align:center;
+    font-family:'IBM Plex Mono', monospace;
+  }
+  .day-cell.high{background:rgba(216,102,79,0.16);border:1px solid var(--coral);}
+  .day-cell.low{background:rgba(79,168,138,0.16);border:1px solid var(--teal);}
+  .day-cell .dow{font-size:10.5px;color:var(--muted);text-transform:uppercase;}
+  .day-cell .dom{font-size:15px;font-weight:600;margin:4px 0;}
+  .day-cell .grams{font-size:11px;}
+  .day-cell.high .grams{color:var(--coral);}
+  .day-cell.low .grams{color:var(--teal);}
+  .day-cell{position:relative;}
+  .day-cell.cheat{border-style:dashed;border-width:2px;}
+  .day-cell.cheat::before{
+    content:"cheat";
+    position:absolute;top:-9px;left:50%;transform:translateX(-50%);
+    background:var(--amber);color:var(--amber-ink);
+    font-size:9px;font-weight:600;letter-spacing:0.03em;
+    padding:1px 6px;border-radius:6px;
+    text-transform:uppercase;
+  }
+  .legend{display:flex;gap:20px;margin-top:14px;font-size:13px;color:var(--muted);}
+  .legend span{display:inline-flex;align-items:center;gap:7px;}
+  .dot{width:9px;height:9px;border-radius:50%;display:inline-block;}
+  .dot.high{background:var(--coral);}
+  .dot.low{background:var(--teal);}
+  .dot.protein{background:var(--protein);}
+  .dot.fat{background:var(--amber);}
+  .dot.carb{background:var(--teal);}
+  .switch-row{display:flex;align-items:center;gap:12px;margin-top:16px;}
+  .switch{
+    position:relative;width:44px;height:24px;flex:0 0 44px;
+    background:var(--bg-deep);border:1px solid var(--line);border-radius:12px;
+    cursor:pointer;transition:background .15s;
+  }
+  .switch.on{background:var(--coral);border-color:var(--coral);}
+  .switch::after{
+    content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;
+    background:var(--ink);border-radius:50%;transition:transform .15s;
+  }
+  .switch.on::after{transform:translateX(20px);}
+  .switch-label{font-size:14px;color:var(--ink);}
+  .cheat-fields{display:none;grid-template-columns:1fr 1fr;gap:16px;margin-top:14px;}
+  .cheat-fields.show{display:grid;}
+  @media (max-width:600px){.cheat-fields{grid-template-columns:1fr;}}
+  .macro-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;}
+  @media (max-width:700px){.macro-row{grid-template-columns:1fr;}}
+  .macro-card{
+    background:var(--bg-panel-2);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:20px;
+  }
+  .macro-card .macro-title{font-family:'Fraunces', serif;font-size:16px;font-weight:600;margin-bottom:2px;}
+  .macro-card .macro-cals{font-family:'IBM Plex Mono', monospace;font-size:12.5px;color:var(--muted);margin-bottom:14px;}
+  .macro-bar{display:flex;height:10px;border-radius:5px;overflow:hidden;margin-bottom:14px;}
+  .macro-bar .seg.protein{background:var(--protein);}
+  .macro-bar .seg.fat{background:var(--amber);}
+  .macro-bar .seg.carb{background:var(--teal);}
+  .macro-list{display:flex;flex-direction:column;gap:8px;font-size:13px;}
+  .macro-list .m-row{display:flex;justify-content:space-between;}
+  .macro-list .m-name{display:flex;align-items:center;gap:7px;color:var(--muted);}
+  .macro-list .m-val{font-family:'IBM Plex Mono', monospace;color:var(--ink);}
+  .cheat-impact{
+    background:rgba(232,163,61,0.10);
+    border:1px solid var(--amber);
+    border-radius:var(--radius);
+    padding:18px 20px;
+    margin-top:20px;
+    font-size:14px;
+    line-height:1.6;
+  }
+  .cheat-impact strong{color:var(--amber);}
+  footer{
+    color:var(--muted);
+    font-size:12.5px;
+    margin-top:40px;
+    padding-top:24px;
+    border-top:1px solid var(--line);
+    line-height:1.6;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="eyebrow">Diet Trajectory</div>
+  <h1>When you'll hit your goal weight — and what to eat <em>on the way</em>.</h1>
+  <p class="sub">Enter your numbers once. Get a projected date, a daily calorie target, and a carb-cycling calendar built around your training days.</p>
+  <a href="https://ko-fi.com/YOUR_KOFI_USERNAME" target="_blank" rel="noopener" class="tip-btn">☕ Buy me a coffee</a>
+
+  <div class="panel">
+    <h2>Your numbers</h2>
+    <p class="hint">Everything here stays in your browser — nothing is sent anywhere.</p>
+
+    <div class="units-toggle">
+      <button id="unitMetric" class="active" type="button">Metric (kg / cm)</button>
+      <button id="unitImperial" type="button">Imperial (lb / in)</button>
+    </div>
+
+    <div class="grid">
+      <div class="field">
+        <label>Sex</label>
+        <div class="radio-row">
+          <div class="radio-chip active" data-sex="male">Male</div>
+          <div class="radio-chip" data-sex="female">Female</div>
+        </div>
+      </div>
+      <div class="field">
+        <label>Age</label>
+        <input type="number" id="age" value="30" min="15" max="90">
+      </div>
+      <div class="field">
+        <label id="heightLabel">Height (cm)</label>
+        <input type="number" id="height" value="175">
+      </div>
+      <div class="field">
+        <label id="weightLabel">Current weight (kg)</label>
+        <input type="number" id="weight" value="85" step="0.1">
+      </div>
+      <div class="field">
+        <label id="goalLabel">Goal weight (kg)</label>
+        <input type="number" id="goal" value="75" step="0.1">
+      </div>
+      <div class="field">
+        <label>Activity level</label>
+        <select id="activity">
+          <option value="1.2">Sedentary (desk job, little exercise)</option>
+          <option value="1.375">Light (exercise 1-3x/week)</option>
+          <option value="1.55" selected>Moderate (exercise 3-5x/week)</option>
+          <option value="1.725">Active (exercise 6-7x/week)</option>
+          <option value="1.9">Very active (hard training + physical job)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="field" style="margin-top:16px;">
+      <label>Weekly pace</label>
+      <select id="pace">
+        <option value="0.25">Gentle — 0.25% of bodyweight/week</option>
+        <option value="0.5" selected>Standard — 0.5% of bodyweight/week</option>
+        <option value="0.75">Faster — 0.75% of bodyweight/week</option>
+        <option value="1">Aggressive — 1% of bodyweight/week</option>
+      </select>
+    </div>
+
+    <div class="field" style="margin-top:16px;">
+      <label>Training days (drives the carb-cycling calendar)</label>
+      <div class="days-row">
+        <div class="day-chip active" data-day="1">Mon</div>
+        <div class="day-chip" data-day="2">Tue</div>
+        <div class="day-chip active" data-day="3">Wed</div>
+        <div class="day-chip" data-day="4">Thu</div>
+        <div class="day-chip active" data-day="5">Fri</div>
+        <div class="day-chip" data-day="6">Sat</div>
+        <div class="day-chip" data-day="0">Sun</div>
+      </div>
+    </div>
+
+    <div class="switch-row">
+      <div class="switch" id="cheatSwitch"></div>
+      <div class="switch-label">Include a weekly cheat meal</div>
+    </div>
+    <div class="cheat-fields" id="cheatFields">
+      <div class="field">
+        <label>Cheat meal day</label>
+        <select id="cheatDay">
+          <option value="1">Monday</option>
+          <option value="2">Tuesday</option>
+          <option value="3">Wednesday</option>
+          <option value="4">Thursday</option>
+          <option value="5">Friday</option>
+          <option value="6" selected>Saturday</option>
+          <option value="0">Sunday</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Extra calories at that meal</label>
+        <input type="number" id="cheatCalories" value="800" step="50" min="0">
+      </div>
+    </div>
+
+    <button class="calc-btn" id="calcBtn">Calculate my trajectory</button>
+  </div>
+
+  <div class="results" id="results">
+    <div id="warningBox"></div>
+
+    <div class="stat-row">
+      <div class="stat-big">
+        <div class="label">Projected goal date</div>
+        <div class="value" id="goalDate">—</div>
+        <div class="sub-value" id="weeksAway">—</div>
+      </div>
+      <div class="stat-small">
+        <div class="label">Daily calorie target</div>
+        <div class="value" id="calTarget">—</div>
+      </div>
+      <div class="stat-small">
+        <div class="label">Maintenance (TDEE)</div>
+        <div class="value" id="tdee">—</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Weight trajectory</h2>
+      <p class="hint">Projected weekly weight from today to your goal.</p>
+      <div class="chart-wrap" id="chartWrap"></div>
+      <div class="legend" id="chartLegend"></div>
+      <div class="cheat-impact" id="cheatImpact" style="display:none;"></div>
+    </div>
+
+    <div class="panel">
+      <h2>Macro distribution</h2>
+      <p class="hint">Same daily protein target throughout — carbs shift with the cycle, fat fills the rest.</p>
+      <div class="macro-row" id="macroRow"></div>
+    </div>
+
+    <div class="panel">
+      <h2>Carb-cycling calendar</h2>
+      <p class="hint">High-carb on training days, low-carb on rest days — next 4 weeks.</p>
+      <div class="ribbon" id="ribbon"></div>
+      <div class="legend">
+        <span><span class="dot high"></span>High carb (training day)</span>
+        <span><span class="dot low"></span>Low carb (rest day)</span>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    This tool gives general estimates based on standard formulas (Mifflin-St Jeor + bodyweight-based carb targets) — it isn't personalized medical or nutrition advice. If you have a health condition, are pregnant, or are unsure what's safe for you, check with a doctor or registered dietitian before changing your diet.
+  </footer>
+</div>
+
+<script>
+(function(){
+  let units = 'metric'; // 'metric' | 'imperial'
+  let sex = 'male';
+  let trainingDays = new Set([1,3,5]); // Mon, Wed, Fri
+
+  const heightLabel = document.getElementById('heightLabel');
+  const weightLabel = document.getElementById('weightLabel');
+  const goalLabel = document.getElementById('goalLabel');
+  const heightInput = document.getElementById('height');
+  const weightInput = document.getElementById('weight');
+  const goalInput = document.getElementById('goal');
+
+  document.getElementById('unitMetric').addEventListener('click', () => setUnits('metric'));
+  document.getElementById('unitImperial').addEventListener('click', () => setUnits('imperial'));
+
+  function setUnits(newUnits){
+    if(newUnits === units) return;
+    const h = parseFloat(heightInput.value) || 0;
+    const w = parseFloat(weightInput.value) || 0;
+    const g = parseFloat(goalInput.value) || 0;
+
+    if(newUnits === 'imperial'){
+      heightInput.value = (h / 2.54).toFixed(1);
+      weightInput.value = (w * 2.20462).toFixed(1);
+      goalInput.value = (g * 2.20462).toFixed(1);
+      heightLabel.textContent = 'Height (in)';
+      weightLabel.textContent = 'Current weight (lb)';
+      goalLabel.textContent = 'Goal weight (lb)';
+      document.getElementById('unitImperial').classList.add('active');
+      document.getElementById('unitMetric').classList.remove('active');
+    } else {
+      heightInput.value = (h * 2.54).toFixed(1);
+      weightInput.value = (w / 2.20462).toFixed(1);
+      goalInput.value = (g / 2.20462).toFixed(1);
+      heightLabel.textContent = 'Height (cm)';
+      weightLabel.textContent = 'Current weight (kg)';
+      goalLabel.textContent = 'Goal weight (kg)';
+      document.getElementById('unitMetric').classList.add('active');
+      document.getElementById('unitImperial').classList.remove('active');
+    }
+    units = newUnits;
+  }
+
+  document.querySelectorAll('[data-sex]').forEach(el => {
+    el.addEventListener('click', () => {
+      document.querySelectorAll('[data-sex]').forEach(e => e.classList.remove('active'));
+      el.classList.add('active');
+      sex = el.dataset.sex;
+    });
+  });
+
+  let cheatOn = false;
+  const cheatSwitch = document.getElementById('cheatSwitch');
+  const cheatFields = document.getElementById('cheatFields');
+  cheatSwitch.addEventListener('click', () => {
+    cheatOn = !cheatOn;
+    cheatSwitch.classList.toggle('on', cheatOn);
+    cheatFields.classList.toggle('show', cheatOn);
+  });
+
+  document.querySelectorAll('.day-chip').forEach(el => {
+    el.addEventListener('click', () => {
+      const day = parseInt(el.dataset.day, 10);
+      if(trainingDays.has(day)){
+        trainingDays.delete(day);
+        el.classList.remove('active');
+      } else {
+        trainingDays.add(day);
+        el.classList.add('active');
+      }
+    });
+  });
+
+  function toKg(v){ return units === 'imperial' ? v / 2.20462 : v; }
+  function toCm(v){ return units === 'imperial' ? v * 2.54 : v; }
+  function kgToDisplay(kg){ return units === 'imperial' ? kg * 2.20462 : kg; }
+  function weightUnitLabel(){ return units === 'imperial' ? 'lb' : 'kg'; }
+
+  function formatDate(d){
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  }
+
+  document.getElementById('calcBtn').addEventListener('click', () => {
+    const age = parseFloat(document.getElementById('age').value) || 30;
+    const heightCm = toCm(parseFloat(heightInput.value) || 0);
+    const currentKg = toKg(parseFloat(weightInput.value) || 0);
+    const goalKg = toKg(parseFloat(goalInput.value) || 0);
+    const activityMult = parseFloat(document.getElementById('activity').value);
+    const pacePct = parseFloat(document.getElementById('pace').value);
+
+    // Mifflin-St Jeor BMR
+    let bmr;
+    if(sex === 'male'){
+      bmr = 10*currentKg + 6.25*heightCm - 5*age + 5;
+    } else {
+      bmr = 10*currentKg + 6.25*heightCm - 5*age - 161;
+    }
+    const tdee = bmr * activityMult;
+
+    const losing = goalKg < currentKg;
+    const totalChangeKg = Math.abs(currentKg - goalKg);
+    const weeklyChangeKg = currentKg * (pacePct / 100);
+    const dailyDeficit = (weeklyChangeKg * 7700) / 7;
+    let targetCalories = losing ? (tdee - dailyDeficit) : (tdee + dailyDeficit);
+
+    const weeksNeeded = weeklyChangeKg > 0 ? (totalChangeKg / weeklyChangeKg) : 0;
+    const today = new Date();
+    const goalDate = new Date(today);
+    goalDate.setDate(goalDate.getDate() + Math.round(weeksNeeded * 7));
+
+    // Warning for unsafe low calorie targets
+    const warningBox = document.getElementById('warningBox');
+    const floor = sex === 'male' ? 1500 : 1200;
+    if(totalChangeKg === 0){
+      warningBox.innerHTML = '<div class="warning">Your goal weight matches your current weight — pick a different goal to see a trajectory.</div>';
+    } else if(targetCalories < floor){
+      warningBox.innerHTML = '<div class="warning">This pace puts your daily target below ' + floor + ' kcal, which is very aggressive. Consider a gentler pace above.</div>';
+    } else {
+      warningBox.innerHTML = '';
+    }
+
+    document.getElementById('goalDate').textContent = totalChangeKg === 0 ? '—' : formatDate(goalDate);
+    document.getElementById('weeksAway').textContent = totalChangeKg === 0 ? '' : (Math.round(weeksNeeded*10)/10) + ' weeks from today';
+    document.getElementById('calTarget').textContent = Math.round(targetCalories) + ' kcal';
+    document.getElementById('tdee').textContent = Math.round(tdee) + ' kcal';
+
+    // Build weekly projection for chart (baseline, no cheat meal)
+    const points = [];
+    const numWeeks = Math.max(1, Math.ceil(weeksNeeded));
+    for(let i=0; i<=numWeeks; i++){
+      const w = losing
+        ? Math.max(goalKg, currentKg - weeklyChangeKg*i)
+        : Math.min(goalKg, currentKg + weeklyChangeKg*i);
+      points.push(w);
+    }
+
+    // Cheat-meal adjusted trajectory
+    const cheatCalories = parseFloat(document.getElementById('cheatCalories').value) || 0;
+    let cheatPoints = null;
+    const cheatImpactBox = document.getElementById('cheatImpact');
+    if(cheatOn && cheatCalories > 0 && totalChangeKg > 0){
+      // netWeeklyKcal: negative = weekly deficit (cutting), positive = weekly surplus (bulking).
+      // A cheat meal always ADDS calories, so it shrinks a deficit or grows a surplus.
+      const netWeeklyKcal = losing ? -(weeklyChangeKg * 7700) : (weeklyChangeKg * 7700);
+      const netWeeklyKcalWithCheat = netWeeklyKcal + cheatCalories;
+      const stillOnTrack = losing ? (netWeeklyKcalWithCheat < 0) : true; // extra calories never stop a bulk
+      const newWeeklyChangeKg = losing
+        ? Math.abs(Math.min(netWeeklyKcalWithCheat, 0)) / 7700
+        : Math.abs(netWeeklyKcalWithCheat) / 7700;
+
+      if(!stillOnTrack){
+        cheatImpactBox.style.display = 'block';
+        cheatImpactBox.innerHTML = 'A weekly ' + Math.round(cheatCalories) + ' kcal cheat meal fully cancels out your weekly deficit at this pace — <strong>you would not make progress</strong> toward your goal. Pick a gentler pace above, or a smaller cheat meal, to keep moving.';
+        cheatPoints = points.map(() => points[0]); // flat line — no progress
+      } else {
+        const cheatNumWeeks = Math.max(1, Math.ceil(totalChangeKg / newWeeklyChangeKg));
+        cheatPoints = [];
+        for(let i=0; i<=cheatNumWeeks; i++){
+          const w = losing
+            ? Math.max(goalKg, currentKg - newWeeklyChangeKg*i)
+            : Math.min(goalKg, currentKg + newWeeklyChangeKg*i);
+          cheatPoints.push(w);
+        }
+        const cheatGoalDate = new Date(today);
+        cheatGoalDate.setDate(cheatGoalDate.getDate() + Math.round(cheatNumWeeks * 7));
+        const dayDiff = Math.round(cheatNumWeeks*7) - Math.round(weeksNeeded*7);
+        const directionWord = dayDiff >= 0 ? 'later' : 'sooner';
+        cheatImpactBox.style.display = 'block';
+        cheatImpactBox.innerHTML = 'With a weekly ' + Math.round(cheatCalories) + ' kcal cheat meal, your goal date shifts to <strong>' + formatDate(cheatGoalDate) + '</strong> — about ' + Math.abs(dayDiff) + ' days ' + directionWord + ' than without it.';
+      }
+    } else {
+      cheatImpactBox.style.display = 'none';
+      cheatImpactBox.innerHTML = '';
+    }
+
+    drawChart(points, cheatPoints, goalKg);
+
+    // Build carb-cycling ribbon for next 28 days
+    const cheatDay = cheatOn ? parseInt(document.getElementById('cheatDay').value, 10) : null;
+    buildRibbon(currentKg, cheatDay);
+
+    // Macro breakdown cards
+    buildMacros(currentKg, targetCalories, sex);
+
+    document.getElementById('results').classList.add('show');
+    document.getElementById('results').scrollIntoView({behavior:'smooth', block:'start'});
+  });
+
+  function drawChart(points, cheatPoints, goalKg){
+    const wrap = document.getElementById('chartWrap');
+    const legend = document.getElementById('chartLegend');
+    const w = 800, h = 260, padL = 50, padR = 20, padT = 20, padB = 30;
+    const allVals = points.concat(cheatPoints || []).concat([goalKg]);
+    const maxV = Math.max(...allVals) * 1.02;
+    const minV = Math.min(...allVals) * 0.98;
+    const range = maxV - minV || 1;
+
+    const longestLen = Math.max(points.length, (cheatPoints || []).length);
+    const xStep = (w - padL - padR) / (longestLen - 1 || 1);
+    const scaleY = v => padT + (h - padT - padB) * (1 - (v - minV) / range);
+
+    function toPath(arr){
+      let d = '';
+      arr.forEach((v, i) => {
+        const x = padL + i*xStep;
+        const y = scaleY(v);
+        d += (i===0 ? 'M' : 'L') + x.toFixed(1) + ',' + y.toFixed(1) + ' ';
+      });
+      return d.trim();
+    }
+
+    const goalY = scaleY(goalKg);
+    const displayUnit = weightUnitLabel();
+
+    let svg = '<svg viewBox="0 0 ' + w + ' ' + h + '" xmlns="http://www.w3.org/2000/svg">';
+    for(let g=0; g<=4; g++){
+      const y = padT + (h - padT - padB) * (g/4);
+      svg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w-padR) + '" y2="' + y.toFixed(1) + '" stroke="#2a3d35" stroke-width="1"/>';
+    }
+    svg += '<line x1="' + padL + '" y1="' + goalY.toFixed(1) + '" x2="' + (w-padR) + '" y2="' + goalY.toFixed(1) + '" stroke="#e8a33d" stroke-width="1" stroke-dasharray="4 4"/>';
+    svg += '<text x="' + (w-padR) + '" y="' + (goalY - 6).toFixed(1) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="11" fill="#e8a33d">goal: ' + kgToDisplay(goalKg).toFixed(1) + ' ' + displayUnit + '</text>';
+
+    if(cheatPoints){
+      svg += '<path d="' + toPath(cheatPoints) + '" fill="none" stroke="#d8664f" stroke-width="2.5" stroke-dasharray="6 5" stroke-linecap="round" stroke-linejoin="round"/>';
+      svg += '<circle cx="' + (padL + (cheatPoints.length-1)*xStep).toFixed(1) + '" cy="' + scaleY(cheatPoints[cheatPoints.length-1]).toFixed(1) + '" r="4" fill="#d8664f"/>';
+    }
+    svg += '<path d="' + toPath(points) + '" fill="none" stroke="#4fa88a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>';
+    svg += '<circle cx="' + padL + '" cy="' + scaleY(points[0]).toFixed(1) + '" r="4" fill="#eef1ec"/>';
+    svg += '<circle cx="' + (padL + (points.length-1)*xStep).toFixed(1) + '" cy="' + scaleY(points[points.length-1]).toFixed(1) + '" r="4" fill="#4fa88a"/>';
+    svg += '<text x="' + padL + '" y="' + (h - 8) + '" font-family="IBM Plex Mono, monospace" font-size="11" fill="#8fa39a">today</text>';
+    svg += '<text x="' + (w-padR) + '" y="' + (h - 8) + '" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="11" fill="#8fa39a">goal date</text>';
+    svg += '</svg>';
+
+    wrap.innerHTML = svg;
+
+    if(cheatPoints){
+      legend.innerHTML = '<span><span class="dot" style="background:#4fa88a;"></span>Without cheat meal</span>'
+        + '<span><span class="dot" style="background:#d8664f;"></span>With weekly cheat meal</span>';
+    } else {
+      legend.innerHTML = '';
+    }
+  }
+
+  function buildRibbon(currentKg, cheatDay){
+    const ribbon = document.getElementById('ribbon');
+    const dow = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    const highGrams = Math.round(currentKg * 3);
+    const lowGrams = Math.round(currentKg * 0.75);
+    let html = '';
+    const today = new Date();
+    for(let i=0; i<28; i++){
+      const d = new Date(today);
+      d.setDate(d.getDate() + i);
+      const isHigh = trainingDays.has(d.getDay());
+      const isCheat = cheatDay !== null && d.getDay() === cheatDay;
+      html += '<div class="day-cell ' + (isHigh ? 'high' : 'low') + (isCheat ? ' cheat' : '') + '">'
+        + '<div class="dow">' + dow[d.getDay()] + '</div>'
+        + '<div class="dom">' + d.getDate() + '</div>'
+        + '<div class="grams">' + (isHigh ? highGrams : lowGrams) + 'g</div>'
+        + '</div>';
+    }
+    ribbon.innerHTML = html;
+  }
+
+  function buildMacros(currentKg, targetCalories, sex){
+    const macroRow = document.getElementById('macroRow');
+    const proteinPerKg = 2.0;
+    const proteinG = Math.round(currentKg * proteinPerKg);
+    const proteinCal = proteinG * 4;
+
+    const numHigh = trainingDays.size;
+    const numLow = 7 - numHigh;
+    const highCarbG = Math.round(currentKg * 3);
+    const lowCarbG = Math.round(currentKg * 0.75);
+
+    // Distribute weekly calories so training days run ~15% above target, rest days below,
+    // while the 7-day average still equals targetCalories (keeps the trajectory prediction valid).
+    let highCal, lowCal;
+    if(numHigh === 0 || numLow === 0){
+      highCal = targetCalories;
+      lowCal = targetCalories;
+    } else {
+      highCal = targetCalories * 1.15;
+      lowCal = (7*targetCalories - numHigh*highCal) / numLow;
+    }
+
+    function macroCard(title, calories, carbG){
+      const carbCal = carbG * 4;
+      let fatCal = calories - proteinCal - carbCal;
+      let fatWarning = '';
+      const minFatCal = currentKg * 0.5 * 9; // ~0.5 g/kg floor
+      if(fatCal < minFatCal){
+        fatWarning = '<div style="color:var(--coral);font-size:11.5px;margin-top:8px;">Fat is very low here — consider a gentler pace.</div>';
+        fatCal = Math.max(fatCal, 0);
+      }
+      const fatG = Math.round(fatCal / 9);
+      const total = proteinCal + carbCal + Math.max(fatCal,0);
+      const pPct = (proteinCal/total*100).toFixed(0);
+      const fPct = (Math.max(fatCal,0)/total*100).toFixed(0);
+      const cPct = (carbCal/total*100).toFixed(0);
+
+      return '<div class="macro-card">'
+        + '<div class="macro-title">' + title + '</div>'
+        + '<div class="macro-cals">' + Math.round(calories) + ' kcal</div>'
+        + '<div class="macro-bar">'
+          + '<div class="seg protein" style="width:' + pPct + '%;"></div>'
+          + '<div class="seg fat" style="width:' + fPct + '%;"></div>'
+          + '<div class="seg carb" style="width:' + cPct + '%;"></div>'
+        + '</div>'
+        + '<div class="macro-list">'
+          + '<div class="m-row"><span class="m-name"><span class="dot protein"></span>Protein</span><span class="m-val">' + proteinG + 'g (' + pPct + '%)</span></div>'
+          + '<div class="m-row"><span class="m-name"><span class="dot fat"></span>Fat</span><span class="m-val">' + fatG + 'g (' + fPct + '%)</span></div>'
+          + '<div class="m-row"><span class="m-name"><span class="dot carb"></span>Carbs</span><span class="m-val">' + carbG + 'g (' + cPct + '%)</span></div>'
+        + '</div>'
+        + fatWarning
+        + '</div>';
+    }
+
+    let html = '';
+    html += macroCard('Baseline day', targetCalories, Math.round((highCarbG*numHigh + lowCarbG*numLow)/7));
+    html += macroCard('High-carb (training)', highCal, highCarbG);
+    html += macroCard('Low-carb (rest)', lowCal, lowCarbG);
+    macroRow.innerHTML = html;
+  }
+})();
+</script>
+</body>
+</html>
